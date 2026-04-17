@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ResearchMind — AI Document Agent</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;900&family=IBM+Plex+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+
+  <style>
+    /* ── RESET & BASE ─────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy:      #080d1a;
+      --navy-mid:  #0d1628;
+      --navy-card: #111d35;
+      --navy-line: #1c2d50;
+      --gold:      #d4a843;
+      --gold-dim:  #9a7530;
+      --gold-glow: rgba(212, 168, 67, 0.18);
+      --text:      #e8e0d0;
+      --text-dim:  #8a9ab8;
+      --text-faint:#3d5070;
+      --green:     #3ecf8e;
+      --red:       #f06a6a;
+      --mono:      'IBM Plex Mono', monospace;
+      --serif:     'Playfair Display', serif;
+      --sans:      'DM Sans', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--navy);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── ANIMATED BACKGROUND ──────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 15% 10%, rgba(212,168,67,0.06) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 85% 90%, rgba(30,60,120,0.3) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 40% at 50% 50%, rgba(8,13,26,0) 0%, transparent 100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Subtle grid overlay */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(212,168,67,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(212,168,67,0.03) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── LAYOUT ───────────────────────────────────────── */
+    .page {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* ── HEADER ───────────────────────────────────────── */
+    header {
+      padding: 56px 0 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+      animation: fadeDown 0.8s ease both;
+    }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: var(--gold);
+      text-transform: uppercase;
+      border: 1px solid var(--gold-dim);
+      padding: 4px 12px;
+      border-radius: 2px;
+      background: var(--gold-glow);
+    }
+
+    h1 {
+      font-family: var(--serif);
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      font-weight: 900;
+      line-height: 1.1;
+      color: var(--text);
+    }
+
+    h1 span {
+      color: var(--gold);
+    }
+
+    .subtitle {
+      font-size: 15px;
+      color: var(--text-dim);
+      font-weight: 300;
+      max-width: 520px;
+      line-height: 1.65;
+    }
+
+    /* ── DIVIDER ──────────────────────────────────────── */
+    .divider {
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, var(--gold-dim), var(--navy-line) 60%, transparent);
+      margin: 4px 0 36px;
+    }
+
+    /* ── QUERY CARD ───────────────────────────────────── */
+    .query-card {
+      background: var(--navy-card);
+      border: 1px solid var(--navy-line);
+      border-radius: 6px;
+      padding: 32px;
+      animation: fadeUp 0.9s 0.15s ease both;
+    }
+
+    .query-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 12px;
+      align-items: flex-end;
+    }
+
+    textarea {
+      flex: 1;
+      background: var(--navy-mid);
+      border: 1px solid var(--navy-line);
+      border-radius: 4px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 15px;
+      padding: 16px 18px;
+      resize: none;
+      min-height: 80px;
+      line-height: 1.6;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+
+    textarea::placeholder { color: var(--text-faint); }
+
+    textarea:focus {
+      border-color: var(--gold-dim);
+      box-shadow: 0 0 0 3px var(--gold-glow);
+    }
+
+    .btn-research {
+      background: var(--gold);
+      color: var(--navy);
+      border: none;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0 26px;
+      height: 80px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-research:hover:not(:disabled) {
+      background: #e8ba55;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 24px rgba(212,168,67,0.3);
+    }
+
+    .btn-research:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Example queries */
+    .examples {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .examples-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-faint);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-right: 4px;
+    }
+
+    .chip {
+      background: transparent;
+      border: 1px solid var(--navy-line);
+      border-radius: 2px;
+      color: var(--text-dim);
+      font-size: 12px;
+      font-family: var(--sans);
+      padding: 4px 12px;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+
+    .chip:hover {
+      border-color: var(--gold-dim);
+      color: var(--gold);
+    }
+
+    /* ── PIPELINE STEPS ───────────────────────────────── */
+    #pipeline {
+      margin-top: 36px;
+      display: none;
+      animation: fadeUp 0.5s ease both;
+    }
+
+    .pipeline-header {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--text-faint);
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      border-left: 1px solid var(--navy-line);
+      padding-left: 24px;
+      margin-left: 8px;
+    }
+
+    .step {
+      position: relative;
+      padding: 14px 0 14px 4px;
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      transition: opacity 0.3s;
+    }
+
+    /* dot on the line */
+    .step::before {
+      content: '';
+      position: absolute;
+      left: -30px;
+      top: 20px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--navy-line);
+      border: 2px solid var(--text-faint);
+      transition: background 0.3s, border-color 0.3s;
+    }
+
+    .step.active::before {
+      background: var(--gold);
+      border-color: var(--gold);
+      box-shadow: 0 0 12px var(--gold-glow);
+      animation: pulse-dot 1.2s ease infinite;
+    }
+
+    .step.done::before {
+      background: var(--green);
+      border-color: var(--green);
+      animation: none;
+    }
+
+    .step.error::before {
+      background: var(--red);
+      border-color: var(--red);
+    }
+
+    .step-num {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-faint);
+      padding-top: 2px;
+      flex-shrink: 0;
+      width: 20px;
+    }
+
+    .step-info { flex: 1; }
+
+    .step-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-dim);
+      transition: color 0.3s;
+    }
+
+    .step.active .step-title { color: var(--text); }
+    .step.done  .step-title  { color: var(--green); }
+    .step.error .step-title  { color: var(--red); }
+
+    .step-desc {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-faint);
+      margin-top: 2px;
+    }
+
+    .step.active .step-desc { color: var(--gold-dim); }
+
+    /* spinner */
+    .spinner {
+      display: none;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--navy-line);
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+      margin-top: 3px;
+    }
+    .step.active .spinner { display: block; }
+
+    /* check */
+    .checkmark {
+      display: none;
+      color: var(--green);
+      font-size: 14px;
+      margin-top: 1px;
+    }
+    .step.done .checkmark { display: block; }
+
+    /* ── RESULT CARD ──────────────────────────────────── */
+    #result {
+      margin-top: 40px;
+      display: none;
+      animation: fadeUp 0.6s ease both;
+    }
+
+    .result-card {
+      background: var(--navy-card);
+      border: 1px solid var(--navy-line);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .result-top {
+      padding: 24px 28px;
+      border-bottom: 1px solid var(--navy-line);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .result-icon {
+      width: 44px;
+      height: 44px;
+      background: var(--gold-glow);
+      border: 1px solid var(--gold-dim);
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .result-text h3 {
+      font-family: var(--serif);
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .result-text p {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-faint);
+      margin-top: 3px;
+    }
+
+    .btn-download {
+      margin-left: auto;
+      background: transparent;
+      border: 1px solid var(--gold-dim);
+      color: var(--gold);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 10px 22px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.15s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-download:hover {
+      background: var(--gold-glow);
+      transform: translateY(-1px);
+    }
+
+    .result-meta {
+      padding: 18px 28px;
+      display: flex;
+      gap: 32px;
+      flex-wrap: wrap;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .meta-key {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-faint);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .meta-val {
+      font-size: 14px;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    /* ── ERROR BOX ────────────────────────────────────── */
+    #error-box {
+      display: none;
+      margin-top: 24px;
+      background: rgba(240,106,106,0.08);
+      border: 1px solid rgba(240,106,106,0.3);
+      border-radius: 4px;
+      padding: 18px 22px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--red);
+      animation: fadeUp 0.4s ease both;
+    }
+
+    /* ── FOOTER ───────────────────────────────────────── */
+    footer {
+      margin-top: 80px;
+      padding-bottom: 40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--navy-line);
+      padding-top: 24px;
+      opacity: 0.5;
+    }
+
+    footer span {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    /* ── ANIMATIONS ───────────────────────────────────── */
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { box-shadow: 0 0 8px var(--gold-glow); }
+      50%       { box-shadow: 0 0 20px rgba(212,168,67,0.5); }
+    }
+  </style>
+</head>
+
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <header>
+    <div class="badge">AI Research Agent · v1.0</div>
+    <h1>Research<span>Mind</span></h1>
+    <p class="subtitle">
+      Submit a query. The agent searches the web, synthesizes multiple sources,
+      and generates a structured, exam-ready PDF — automatically.
+    </p>
+  </header>
+
+  <div class="divider"></div>
+
+  <!-- QUERY CARD -->
+  <div class="query-card">
+    <div class="query-label">// Research Query</div>
+
+    <div class="input-row">
+      <textarea
+        id="queryInput"
+        placeholder="e.g. Explain Retrieval Augmented Generation in AI systems..."
+        rows="3"
+      ></textarea>
+      <button class="btn-research" id="runBtn" onclick="startResearch()">
+        Generate<br/>PDF →
+      </button>
+    </div>
+
+    <div class="examples">
+      <span class="examples-label">Try:</span>
+      <span class="chip" onclick="setQuery(this)">Transformer architecture in NLP</span>
+      <span class="chip" onclick="setQuery(this)">How does RAG work in LLMs</span>
+      <span class="chip" onclick="setQuery(this)">OOPS concepts in Python</span>
+      <span class="chip" onclick="setQuery(this)">Blockchain consensus mechanisms</span>
+    </div>
+  </div>
+
+  <!-- PIPELINE STEPS -->
+  <div id="pipeline">
+    <div class="pipeline-header">// Agent Pipeline</div>
+    <div class="steps">
+
+      <div class="step" id="step-refining_query">
+        <div class="step-num">01</div>
+        <div class="step-info">
+          <div class="step-title">Refining Query</div>
+          <div class="step-desc">Expanding your query for precise web search</div>
+        </div>
+        <div class="spinner"></div>
+        <div class="checkmark">✓</div>
+      </div>
+
+      <div class="step" id="step-searching_web">
+        <div class="step-num">02</div>
+        <div class="step-info">
+          <div class="step-title">Searching the Web</div>
+          <div class="step-desc">Retrieving sources via Tavily deep crawl</div>
+        </div>
+        <div class="spinner"></div>
+        <div class="checkmark">✓</div>
+      </div>
+
+      <div class="step" id="step-synthesizing">
+        <div class="step-num">03</div>
+        <div class="step-info">
+          <div class="step-title">Synthesizing Content</div>
+          <div class="step-desc">LLM merges sources into structured knowledge</div>
+        </div>
+        <div class="spinner"></div>
+        <div class="checkmark">✓</div>
+      </div>
+
+      <div class="step" id="step-parsing">
+        <div class="step-num">04</div>
+        <div class="step-info">
+          <div class="step-title">Parsing & Structuring</div>
+          <div class="step-desc">Organizing sections, headings, bullet points</div>
+        </div>
+        <div class="spinner"></div>
+        <div class="checkmark">✓</div>
+      </div>
+
+      <div class="step" id="step-generating_pdf">
+        <div class="step-num">05</div>
+        <div class="step-info">
+          <div class="step-title">Generating PDF</div>
+          <div class="step-desc">Rendering professional document with ReportLab</div>
+        </div>
+        <div class="spinner"></div>
+        <div class="checkmark">✓</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ERROR BOX -->
+  <div id="error-box">
+    <strong>Agent Error:</strong> <span id="error-msg"></span>
+  </div>
+
+  <!-- RESULT CARD -->
+  <div id="result">
+    <div class="result-card">
+      <div class="result-top">
+        <div class="result-icon">📄</div>
+        <div class="result-text">
+          <h3>Research Document Ready</h3>
+          <p id="result-filename">document.pdf</p>
+        </div>
+        <a class="btn-download" id="downloadBtn" href="#" target="_blank">
+          ↓ Download PDF
+        </a>
+      </div>
+      <div class="result-meta">
+        <div class="meta-item">
+          <span class="meta-key">Query</span>
+          <span class="meta-val" id="meta-query">—</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-key">Status</span>
+          <span class="meta-val" style="color: var(--green)">Complete ✓</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-key">Sections</span>
+          <span class="meta-val">6 structured</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <span>ResearchMind · AI Document Agent</span>
+    <span>Tavily + Groq + ReportLab</span>
+  </footer>
+
+</div>
+
+<script>
+  const API = 'http://localhost:8000'; // Change if hosted elsewhere
+  const STEP_ORDER = ['refining_query','searching_web','synthesizing','parsing','generating_pdf'];
+
+  let pollInterval = null;
+  let currentJobId = null;
+  let startTime = null;
+
+  function setQuery(el) {
+    document.getElementById('queryInput').value = el.textContent;
+    document.getElementById('queryInput').focus();
+  }
+
+  function resetUI() {
+    // Hide result and error
+    document.getElementById('result').style.display = 'none';
+    document.getElementById('error-box').style.display = 'none';
+    // Reset all steps
+    STEP_ORDER.forEach(s => {
+      const el = document.getElementById('step-' + s);
+      el.classList.remove('active', 'done', 'error');
+    });
+  }
+
+  async function startResearch() {
+    const query = document.getElementById('queryInput').value.trim();
+    if (!query) {
+      document.getElementById('queryInput').focus();
+      return;
+    }
+
+    resetUI();
+    startTime = Date.now();
+
+    // Show pipeline
+    const pipeline = document.getElementById('pipeline');
+    pipeline.style.display = 'block';
+
+    // Disable button
+    const btn = document.getElementById('runBtn');
+    btn.disabled = true;
+    btn.textContent = 'Running...';
+
+    // POST to backend
+    try {
+      const res = await fetch(`${API}/research`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query })
+      });
+      const data = await res.json();
+      currentJobId = data.job_id;
+    } catch (e) {
+      showError('Cannot connect to backend. Is the server running at ' + API + '?');
+      btn.disabled = false;
+      btn.innerHTML = 'Generate<br/>PDF →';
+      return;
+    }
+
+    // Start polling
+    pollInterval = setInterval(() => pollStatus(query), 1200);
+  }
+
+  async function pollStatus(originalQuery) {
+    try {
+      const res = await fetch(`${API}/status/${currentJobId}`);
+      const data = await res.json();
+
+      updateSteps(data.step, data.status);
+
+      if (data.status === 'done') {
+        clearInterval(pollInterval);
+        showResult(currentJobId, originalQuery);
+        document.getElementById('runBtn').disabled = false;
+        document.getElementById('runBtn').innerHTML = 'Generate<br/>PDF →';
+      }
+
+      if (data.status === 'error') {
+        clearInterval(pollInterval);
+        showError(data.error || 'Unknown agent error.');
+        document.getElementById('runBtn').disabled = false;
+        document.getElementById('runBtn').innerHTML = 'Generate<br/>PDF →';
+      }
+
+    } catch (e) {
+      clearInterval(pollInterval);
+      showError('Lost connection to server.');
+    }
+  }
+
+  function updateSteps(currentStep, status) {
+    const idx = STEP_ORDER.indexOf(currentStep);
+    STEP_ORDER.forEach((s, i) => {
+      const el = document.getElementById('step-' + s);
+      el.classList.remove('active', 'done', 'error');
+      if (status === 'error' && i === idx) {
+        el.classList.add('error');
+      } else if (i < idx || (status === 'done')) {
+        el.classList.add('done');
+      } else if (i === idx) {
+        el.classList.add('active');
+      }
+    });
+  }
+
+  function showResult(jobId, query) {
+    updateSteps('complete', 'done'); // mark all done
+
+    const resultEl = document.getElementById('result');
+    resultEl.style.display = 'block';
+
+    const downloadBtn = document.getElementById('downloadBtn');
+    downloadBtn.href = `${API}/download/${jobId}`;
+
+    document.getElementById('result-filename').textContent = `${query.slice(0, 35).replace(/ /g,'_')}.pdf`;
+    document.getElementById('meta-query').textContent = query.length > 50 ? query.slice(0,50) + '...' : query;
+  }
+
+  function showError(msg) {
+    document.getElementById('error-box').style.display = 'block';
+    document.getElementById('error-msg').textContent = msg;
+    // Mark current active step as error
+    STEP_ORDER.forEach(s => {
+      const el = document.getElementById('step-' + s);
+      if (el.classList.contains('active')) el.classList.add('error');
+    });
+  }
+</script>
+
+</body>
+</html>

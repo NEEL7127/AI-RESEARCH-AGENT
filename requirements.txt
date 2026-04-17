@@ -1,0 +1,7 @@
+tavily-python
+groq
+reportlab
+python-dotenv
+fastapi
+uvicorn
+python-multipart
